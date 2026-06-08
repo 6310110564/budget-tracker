@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>บันทึกรายรับรายจ่าย</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f5f4f0;
+      --surface: #ffffff;
+      --surface2: #f0efe9;
+      --border: rgba(0,0,0,0.10);
+      --border2: rgba(0,0,0,0.18);
+      --text: #1a1a18;
+      --text2: #6b6b65;
+      --text3: #a0a09a;
+      --income: #0F6E56;
+      --income-bg: #E1F5EE;
+      --expense: #993C1D;
+      --expense-bg: #FAECE7;
+      --balance-pos: #185FA5;
+      --balance-neg: #A32D2D;
+      --radius: 10px;
+      --radius-lg: 14px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1a1a18;
+        --surface: #242422;
+        --surface2: #2c2c2a;
+        --border: rgba(255,255,255,0.10);
+        --border2: rgba(255,255,255,0.18);
+        --text: #f0efe9;
+        --text2: #a0a09a;
+        --text3: #6b6b65;
+        --income: #5DCAA5;
+        --income-bg: #0a2e22;
+        --expense: #F0997B;
+        --expense-bg: #2e1509;
+        --balance-pos: #85B7EB;
+        --balance-neg: #F09595;
+      }
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 1rem;
+    }
+
+    .container { max-width: 700px; margin: 0 auto; }
+
+    header {
+      text-align: center;
+      padding: 1.5rem 0 1rem;
+    }
+    header h1 { font-size: 22px; font-weight: 600; }
+    header p { font-size: 13px; color: var(--text2); margin-top: 4px; }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 1.25rem;
+    }
+    .metric {
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem;
+    }
+    .metric-label { font-size: 12px; color: var(--text2); margin-bottom: 4px; }
+    .metric-value { font-size: 20px; font-weight: 600; }
+    .income-val { color: var(--income); }
+    .expense-val { color: var(--expense); }
+    .balance-pos { color: var(--balance-pos); }
+    .balance-neg { color: var(--balance-neg); }
+
+    .panel {
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+    }
+    .panel-title { font-size: 14px; font-weight: 600; margin-bottom: 1rem; }
+
+    .form-row { display: grid; gap: 8px; margin-bottom: 8px; }
+    .form-row-2 { grid-template-columns: 1fr 1fr; }
+    .form-row-3 { grid-template-columns: 1fr 1fr 1fr; }
+
+    input, select {
+      width: 100%;
+      padding: 9px 11px;
+      font-size: 13px;
+      border: 0.5px solid var(--border2);
+      border-radius: var(--radius);
+      background: var(--surface2);
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input:focus, select:focus { border-color: #378ADD; }
+
+    .btn-row { display: flex; gap: 8px; }
+    button {
+      padding: 9px 16px;
+      border-radius: var(--radius);
+      font-size: 13px;
+      cursor: pointer;
+      border: 0.5px solid var(--border2);
+      background: var(--surface);
+      color: var(--text);
+      transition: background 0.15s, transform 0.1s;
+    }
+    button:hover { background: var(--surface2); }
+    button:active { transform: scale(0.98); }
+
+    .btn-income { border-color: var(--income); color: var(--income); }
+    .btn-income:hover { background: var(--income-bg); }
+    .btn-expense { border-color: var(--expense); color: var(--expense); }
+    .btn-expense:hover { background: var(--expense-bg); }
+
+    .tabs { display: flex; gap: 4px; margin-bottom: 1rem; }
+    .tab {
+      padding: 6px 14px;
+      font-size: 12px;
+      border-radius: var(--radius);
+      cursor: pointer;
+      border: 0.5px solid var(--border);
+      color: var(--text2);
+      background: transparent;
+    }
+    .tab.active {
+      border-color: var(--border2);
+      color: var(--text);
+      background: var(--surface2);
+    }
+
+    .chart-wrap { position: relative; width: 100%; height: 220px; }
+
+    .filter-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 1rem;
+      align-items: center;
+    }
+    .filter-row select { width: auto; font-size: 12px; padding: 5px 9px; }
+    .filter-label { font-size: 12px; color: var(--text2); }
+
+    .tx-list { max-height: 320px; overflow-y: auto; }
+    .tx-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 0.5px solid var(--border);
+      font-size: 13px;
+    }
+    .tx-item:last-child { border-bottom: none; }
+    .tx-left { display: flex; align-items: center; gap: 10px; }
+    .tx-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .tx-dot-income { background: var(--income); }
+    .tx-dot-expense { background: var(--expense); }
+    .tx-name { font-weight: 500; color: var(--text); }
+    .tx-cat { font-size: 11px; color: var(--text2); margin-top: 2px; }
+    .tx-date { color: var(--text3); margin-left: 4px; }
+    .tx-amount-income { color: var(--income); font-weight: 600; }
+    .tx-amount-expense { color: var(--expense); font-weight: 600; }
+    .tx-del {
+      background: none; border: none;
+      color: var(--text3); cursor: pointer;
+      font-size: 18px; padding: 2px 8px;
+      border-radius: 6px;
+    }
+    .tx-del:hover { color: var(--expense); background: var(--expense-bg); }
+
+    .empty {
+      text-align: center;
+      color: var(--text3);
+      font-size: 13px;
+      padding: 2.5rem 0;
+    }
+
+    .legend {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 8px;
+      font-size: 12px;
+      color: var(--text2);
+    }
+    .legend span { display: flex; align-items: center; gap: 5px; }
+    .legend-box { width: 10px; height: 10px; border-radius: 2px; }
+
+    @media (max-width: 500px) {
+      .metrics { grid-template-columns: 1fr; }
+      .form-row-3 { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>💰 บันทึกรายรับรายจ่าย</h1>
+    <p>ติดตามการเงินส่วนตัวและสรุปยอดรวม</p>
+  </header>
+
+  <div class="metrics">
+    <div class="metric">
+      <div class="metric-label">รายรับรวม</div>
+      <div class="metric-value income-val" id="total-income">฿0</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">รายจ่ายรวม</div>
+      <div class="metric-value expense-val" id="total-expense">฿0</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">คงเหลือสุทธิ</div>
+      <div class="metric-value balance-pos" id="balance">฿0</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">เพิ่มรายการใหม่</div>
+    <div class="form-row form-row-2">
+      <input type="text" id="tx-name" placeholder="ชื่อรายการ เช่น เงินเดือน, ค่ากาแฟ" />
+      <input type="number" id="tx-amount" placeholder="จำนวนเงิน (฿)" min="0" step="0.01" />
+    </div>
+    <div class="form-row form-row-3">
+      <select id="tx-type" onchange="updateCategories()">
+        <option value="income">💰 รายรับ</option>
+        <option value="expense">💸 รายจ่าย</option>
+      </select>
+      <select id="tx-category"></select>
+      <input type="date" id="tx-date" />
+    </div>
+    <div class="btn-row">
+      <button class="btn-income" onclick="addTransaction('income')" style="flex:1">+ เพิ่มรายรับ</button>
+      <button class="btn-expense" onclick="addTransaction('expense')" style="flex:1">+ เพิ่มรายจ่าย</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:1rem;">
+      <div class="panel-title" style="margin-bottom:0">ภาพรวม</div>
+      <div class="tabs">
+        <button class="tab active" onclick="switchView('chart')" id="tab-chart">📊 กราฟ</button>
+        <button class="tab" onclick="switchView('list')" id="tab-list">📋 รายการ</button>
+      </div>
+    </div>
+
+    <div id="view-chart">
+      <div class="legend">
+        <span><span class="legend-box" style="background:#5DCAA5"></span>รายรับ</span>
+        <span><span class="legend-box" style="background:#F0997B"></span>รายจ่าย</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="mainChart" role="img" aria-label="กราฟเปรียบเทียบรายรับและรายจ่ายแยกตามหมวดหมู่">ยังไม่มีข้อมูล</canvas>
+      </div>
+    </div>
+
+    <div id="view-list" style="display:none">
+      <div class="filter-row">
+        <span class="filter-label">กรอง:</span>
+        <select id="filter-type" onchange="renderList()">
+          <option value="all">ทั้งหมด</option>
+          <option value="income">รายรับ</option>
+          <option value="expense">รายจ่าย</option>
+        </select>
+      </div>
+      <div class="tx-list" id="tx-list">
+        <div class="empty">ยังไม่มีรายการ</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const INCOME_CATS = ['เงินเดือน','โบนัส','รายได้ freelance','ค่าเช่า','เงินลงทุน','รายได้อื่นๆ'];
+const EXPENSE_CATS = ['อาหาร','เดินทาง','ที่พักอาศัย','สุขภาพ','ความบันเทิง','ช้อปปิ้ง','ออม/ลงทุน','ค่าสาธารณูปโภค','อื่นๆ'];
+
+let transactions = JSON.parse(localStorage.getItem('budget_txs') || '[]');
+let chart = null;
+
+function save() { localStorage.setItem('budget_txs', JSON.stringify(transactions)); }
+
+function fmt(n) {
+  return '฿' + Math.abs(n).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+}
+
+function updateCategories() {
+  const type = document.getElementById('tx-type').value;
+  const cats = type === 'income' ? INCOME_CATS : EXPENSE_CATS;
+  const sel = document.getElementById('tx-category');
+  sel.innerHTML = cats.map(c => `<option>${c}</option>`).join('');
+}
+
+function addTransaction(forceType) {
+  const name = document.getElementById('tx-name').value.trim();
+  const amount = parseFloat(document.getElementById('tx-amount').value);
+  const type = forceType;
+  document.getElementById('tx-type').value = type;
+  updateCategories();
+  const cat = document.getElementById('tx-category').value;
+  const date = document.getElementById('tx-date').value || new Date().toISOString().split('T')[0];
+  if (!name || isNaN(amount) || amount <= 0) {
+    alert('กรุณากรอกชื่อรายการและจำนวนเงินให้ครบถ้วน');
+    return;
+  }
+  transactions.unshift({ id: Date.now(), name, amount, type, category: cat, date });
+  save();
+  document.getElementById('tx-name').value = '';
+  document.getElementById('tx-amount').value = '';
+  update();
+}
+
+function deleteTransaction(id) {
+  if (!confirm('ต้องการลบรายการนี้ใช่ไหม?')) return;
+  transactions = transactions.filter(t => t.id !== id);
+  save();
+  update();
+}
+
+function update() {
+  const income = transactions.filter(t => t.type === 'income').reduce((s,t) => s+t.amount, 0);
+  const expense = transactions.filter(t => t.type === 'expense').reduce((s,t) => s+t.amount, 0);
+  const balance = income - expense;
+  document.getElementById('total-income').textContent = fmt(income);
+  document.getElementById('total-expense').textContent = fmt(expense);
+  const el = document.getElementById('balance');
+  el.textContent = (balance < 0 ? '-' : '') + fmt(balance);
+  el.className = 'metric-value ' + (balance >= 0 ? 'balance-pos' : 'balance-neg');
+  renderChart();
+  renderList();
+}
+
+function renderList() {
+  const filter = document.getElementById('filter-type').value;
+  const items = filter === 'all' ? transactions : transactions.filter(t => t.type === filter);
+  const el = document.getElementById('tx-list');
+  if (!items.length) { el.innerHTML = '<div class="empty">ยังไม่มีรายการ</div>'; return; }
+  el.innerHTML = items.map(t => `
+    <div class="tx-item">
+      <div class="tx-left">
+        <div class="tx-dot tx-dot-${t.type}"></div>
+        <div>
+          <div class="tx-name">${t.name}</div>
+          <div class="tx-cat">${t.category}<span class="tx-date"> · ${t.date}</span></div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span class="tx-amount-${t.type}">${t.type==='income'?'+':'-'}${fmt(t.amount)}</span>
+        <button class="tx-del" onclick="deleteTransaction(${t.id})" aria-label="ลบรายการ">×</button>
+      </div>
+    </div>`).join('');
+}
+
+function renderChart() {
+  const cats = {};
+  transactions.forEach(t => {
+    if (!cats[t.category]) cats[t.category] = { income: 0, expense: 0 };
+    cats[t.category][t.type] += t.amount;
+  });
+  const labels = Object.keys(cats);
+  if (chart) { chart.destroy(); chart = null; }
+  if (!labels.length) return;
+  const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
+  const textColor = isDark ? '#a0a09a' : '#6b6b65';
+  chart = new Chart(document.getElementById('mainChart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: 'รายรับ', data: labels.map(l => cats[l].income), backgroundColor: '#5DCAA5', borderRadius: 4 },
+        { label: 'รายจ่าย', data: labels.map(l => cats[l].expense), backgroundColor: '#F0997B', borderRadius: 4 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: textColor, font: { size: 11 } }, grid: { color: gridColor } },
+        y: { ticks: { color: textColor, font: { size: 11 }, callback: v => '฿' + v.toLocaleString() }, grid: { color: gridColor } }
+      }
+    }
+  });
+}
+
+function switchView(v) {
+  document.getElementById('view-chart').style.display = v==='chart' ? '' : 'none';
+  document.getElementById('view-list').style.display = v==='list' ? '' : 'none';
+  document.getElementById('tab-chart').className = 'tab' + (v==='chart'?' active':'');
+  document.getElementById('tab-list').className = 'tab' + (v==='list'?' active':'');
+}
+
+updateCategories();
+document.getElementById('tx-date').value = new Date().toISOString().split('T')[0];
+update();
+</script>
+</body>
+</html>
